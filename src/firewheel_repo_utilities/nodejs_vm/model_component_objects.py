@@ -45,8 +45,14 @@ class NodeJSVM:
                 defaults to :py:data:`True`.
         """
         self.node_version = node_version
-        self.node_specifier = f"node-v{self.node_version}-linux-x64"
-        self.node_archive = f"{self.node_specifier}.tar.xz"
+        self.node_specifier = (
+            f"node-v{self.node_version}-linux-x64" if self.node_version else None
+        )
+        self.node_archive = (
+            f"{self.node_specifier}.tar.xz" if self.node_specifier else None
+        )
+        # Paths to the actual Node.js installation (not any symlinks to it);
+        # these remain `None` when Node.js is preinstalled (`node_version=None`)
         self.node_bin = None
         self.node_lib = None
         self.bash_node_prefix = None
@@ -66,6 +72,7 @@ class NodeJSVM:
         # Install Node by extracting the archive and updating paths
         self.node_bin = self._local_bin_dir / self.node_specifier / "bin"
         self.node_lib = self._local_bin_dir / self.node_specifier / "lib/node_modules"
+        self.bash_node_prefix = f"PATH=$PATH:{self.node_bin} NODE_PATH={self.node_lib}"
         self._unpack_node(self._local_bin_dir)
         profiles = (
             "/root/.profile /home/ubuntu/.profile /root/.bashrc /home/ubuntu/.bashrc"
@@ -79,10 +86,17 @@ class NodeJSVM:
             ),
             vm_resource=False,
         )
-        self.bash_node_prefix = f"PATH=$PATH:{self.node_bin} NODE_PATH={self.node_lib}"
 
     def _install_node_symlinked(self, node_dir):
         # Install Node by extracting the archive and adding symbolic links
+        node_dir = Path(node_dir)
+        # Paths refer to the VM's filesystem, so they must be absolute; resolving a
+        # relative path (e.g., via `Path.absolute`) would use the host's working
+        # directory and silently produce a path that does not exist on the VM
+        if not node_dir.is_absolute():
+            raise ValueError(
+                f"The Node.js installation directory must be absolute: '{node_dir}'"
+            )
         self.node_bin = node_dir / self.node_specifier / "bin"
         self.node_lib = node_dir / self.node_specifier / "lib/node_modules"
         self.bash_node_prefix = f"PATH=$PATH:{self.node_bin} NODE_PATH={self.node_lib}"
@@ -102,29 +116,27 @@ class NodeJSVM:
             rel_time (int): Relative time to unpack the package bundle.
             package_bundle_name (str): VM resource archive containing Node.js packages.
             destination (str, pathlib.Path, optional): Directory to receive the packages.
-                Defaults to this Node.js installation's global ``node_modules`` directory.
-                If node_lib is not set (e.g., for symlinked installations), defaults to
-                /opt/node-v{version}-linux-x64/lib/node_modules.
+                Defaults to this Node.js installation's global ``node_modules``
+                directory (``node_lib``). A destination must be provided explicitly
+                when Node.js was preinstalled (i.e., ``node_version`` is
+                :py:data:`None`).
             strip_components (int): Number of leading archive path components to strip.
+
+        Raises:
+            ValueError: If no destination is provided and this decorator did not
+                install Node.js (so no default ``node_lib`` is known).
         """
-        if destination is None:
-            destination = self.node_lib
-        if destination is None:
-            # Fall back to the default Node.js installation path for symlinked installations
-            if hasattr(self, "node_specifier") and self.node_specifier:
-                destination = Path(f"/opt/{self.node_specifier}/lib/node_modules")
-            else:
-                raise ValueError(
-                    "A Node.js package bundle destination is required. "
-                    "Either provide an explicit destination or ensure Node.js is installed."
-                )
-        # Build tar options that include the output directory with -C
-        # The -f flag should come at the end, and unpack_tar will append the filename
-        options = f"-x --strip-components={strip_components} -C {destination} -f"
+        if not (destination := destination or self.node_lib):
+            raise ValueError(
+                "A Node.js package bundle destination is required. "
+                "Either provide an explicit destination or have this decorator "
+                "install Node.js (by setting `node_version`)."
+            )
         self.unpack_tar(
             rel_time,
             package_bundle_name,
-            options=options,
+            options=f"-x --strip-components={strip_components} -f",
+            directory=destination,
             vm_resource=True,
         )
 

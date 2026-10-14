@@ -21,7 +21,7 @@ class Utilities:
 
         # Install libpcap
         libpcap_name = "libpcap-1.10.4"
-        self.drop_file(-58, f"/tmp/{libpcap_name}.tar.gz", f"{libpcap_name}.tar.gz")  # noqa: S108
+        self.drop_file(-58, f"/tmp/{libpcap_name}.tar.gz", f"{libpcap_name}.tar.gz")  # ruff: ignore[hardcoded-temp-file]
         self.run_executable(
             -57, "/bin/tar", f"-C /tmp/ -xzf /tmp/{libpcap_name}.tar.gz"
         )
@@ -33,7 +33,7 @@ class Utilities:
 
         # Install tcpdump
         tcpdump_name = "tcpdump-4.99.4"
-        self.drop_file(-55, f"/tmp/{tcpdump_name}.tar.gz", f"{tcpdump_name}.tar.gz")  # noqa: S108
+        self.drop_file(-55, f"/tmp/{tcpdump_name}.tar.gz", f"{tcpdump_name}.tar.gz")  # ruff: ignore[hardcoded-temp-file]
         self.run_executable(
             -54, "/bin/tar", f"-C /tmp/ -xzf /tmp/{tcpdump_name}.tar.gz"
         )
