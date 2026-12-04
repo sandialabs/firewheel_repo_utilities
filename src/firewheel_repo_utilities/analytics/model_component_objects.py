@@ -439,9 +439,9 @@ class Analytics:
         self.install_python(python_version=python_version_num, compiled=False)
 
         if self.python_version == "python3.7":
-            psutil_package = "psutil-5.9.1-cp37-cp37m-manylinux_2_12_x86_64.manylinux2010_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl"  # noqa: E501
+            psutil_package = "psutil-5.9.1-cp37-cp37m-manylinux_2_12_x86_64.manylinux2010_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl"  # ruff: ignore[line-too-long]
         elif self.python_version == "python3.10":
-            psutil_package = "psutil-5.9.8-cp36-abi3-manylinux_2_12_x86_64.manylinux2010_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl"  # noqa: E501
+            psutil_package = "psutil-5.9.8-cp36-abi3-manylinux_2_12_x86_64.manylinux2010_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl"  # ruff: ignore[line-too-long]
         else:
             raise NotImplementedError(
                 "psutil installation only supported for python3.7 and python3.10"

@@ -45,8 +45,14 @@ class NodeJSVM:
                 defaults to :py:data:`True`.
         """
         self.node_version = node_version
-        self.node_specifier = f"node-v{self.node_version}-linux-x64"
-        self.node_archive = f"{self.node_specifier}.tar.xz"
+        self.node_specifier = (
+            f"node-v{self.node_version}-linux-x64" if self.node_version else None
+        )
+        self.node_archive = (
+            f"{self.node_specifier}.tar.xz" if self.node_specifier else None
+        )
+        # Paths to the actual Node.js installation (not any symlinks to it);
+        # these remain `None` when Node.js is preinstalled (`node_version=None`)
         self.node_bin = None
         self.node_lib = None
         self.bash_node_prefix = None
@@ -66,6 +72,7 @@ class NodeJSVM:
         # Install Node by extracting the archive and updating paths
         self.node_bin = self._local_bin_dir / self.node_specifier / "bin"
         self.node_lib = self._local_bin_dir / self.node_specifier / "lib/node_modules"
+        self.bash_node_prefix = f"PATH=$PATH:{self.node_bin} NODE_PATH={self.node_lib}"
         self._unpack_node(self._local_bin_dir)
         profiles = (
             "/root/.profile /home/ubuntu/.profile /root/.bashrc /home/ubuntu/.bashrc"
@@ -79,16 +86,56 @@ class NodeJSVM:
             ),
             vm_resource=False,
         )
-        self.bash_node_prefix = f"PATH=$PATH:{self.node_bin} NODE_PATH={self.node_lib}"
 
     def _install_node_symlinked(self, node_dir):
         # Install Node by extracting the archive and adding symbolic links
+        vm_node_dir = Path(node_dir)
+        if not vm_node_dir.is_absolute():
+            raise ValueError(
+                f"The Node.js installation directory must be an absolute path on the VM: '{vm_node_dir}'"
+            )
+        self.node_bin = vm_node_dir / self.node_specifier / "bin"
+        self.node_lib = vm_node_dir / self.node_specifier / "lib/node_modules"
+        self.bash_node_prefix = f"PATH=$PATH:{self.node_bin} NODE_PATH={self.node_lib}"
         self._unpack_node(node_dir)
-        node_bin_dir = node_dir / self.node_specifier / "bin"
         for exe in ("node", "npm", "npx"):
-            exe_path = node_bin_dir / exe
+            exe_path = self.node_bin / exe
             link_path = self._local_bin_dir / exe
             self.run_executable(-99, "ln", f"-sf {exe_path} {link_path}")
+
+    def install_node_package_bundle(
+        self, rel_time, package_bundle_name, destination=None, strip_components=1
+    ):
+        """
+        Install an offline Node.js package bundle into the VM.
+
+        Args:
+            rel_time (int): Relative time to unpack the package bundle.
+            package_bundle_name (str): VM resource archive containing Node.js packages.
+            destination (str, pathlib.Path, optional): Directory to receive the packages.
+                Defaults to this Node.js installation's global ``node_modules``
+                directory (``node_lib``). A destination must be provided explicitly
+                when Node.js was preinstalled (i.e., ``node_version`` is
+                :py:data:`None`).
+            strip_components (int): Number of leading archive path components to strip.
+
+        Raises:
+            ValueError: If no destination is provided and this decorator did not
+                install Node.js (so no default ``node_lib`` is known).
+        """
+        if not (destination := destination or self.node_lib):
+            raise ValueError(
+                "A Node.js package bundle destination is required. "
+                "Either provide an explicit destination or have this decorator "
+                "install Node.js (by setting `node_version`)."
+            )
+        self.unpack_tar(
+            rel_time,
+            package_bundle_name,
+            options=f"-x --strip-components={strip_components} -f",
+            directory=destination,
+            vm_resource=True,
+        )
 
     def _unpack_node(self, extract_dir):
         # Extract and unpack the Node.js archive on the VM
@@ -102,4 +149,4 @@ class NodeJSVM:
 
     def _set_offline_npm(self):
         # Set npm to run in offline mode
-        self.run_executable(-50, "npm", arguments=["config", "offline", "true"])
+        self.run_executable(-50, "npm", arguments=["config", "set", "offline=true"])
