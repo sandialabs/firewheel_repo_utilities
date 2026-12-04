@@ -89,16 +89,13 @@ class NodeJSVM:
 
     def _install_node_symlinked(self, node_dir):
         # Install Node by extracting the archive and adding symbolic links
-        node_dir = Path(node_dir)
-        # Paths refer to the VM's filesystem, so they must be absolute; resolving a
-        # relative path (e.g., via `Path.absolute`) would use the host's working
-        # directory and silently produce a path that does not exist on the VM
-        if not node_dir.is_absolute():
+        vm_node_dir = Path(node_dir)
+        if not vm_node_dir.is_absolute():
             raise ValueError(
-                f"The Node.js installation directory must be absolute: '{node_dir}'"
+                f"The Node.js installation directory must be an absolute path on the VM: '{vm_node_dir}'"
             )
-        self.node_bin = node_dir / self.node_specifier / "bin"
-        self.node_lib = node_dir / self.node_specifier / "lib/node_modules"
+        self.node_bin = vm_node_dir / self.node_specifier / "bin"
+        self.node_lib = vm_node_dir / self.node_specifier / "lib/node_modules"
         self.bash_node_prefix = f"PATH=$PATH:{self.node_bin} NODE_PATH={self.node_lib}"
         self._unpack_node(node_dir)
         for exe in ("node", "npm", "npx"):
